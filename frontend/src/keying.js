@@ -1,3 +1,5 @@
+const priceSuffix = /(?:=\s*\d+(?:\s*[*x×"“”'‘’]\s*\d+)*|\d+\s*[*x×"“”'‘’]\s*\d+(?:\s*[*x×"“”'‘’]\s*\d+)*|\d+\s*(?:บน|ล่าง|โต๊ด|บาท)).*$/gm;
+
 export const labels = {
   "2top": "2 ตัวบน",
   "2bottom": "2 ตัวล่าง",
@@ -65,7 +67,7 @@ export function numbers(
   }
   // Ignore pasted prices; the amounts below always apply to the whole batch.
   const stripped = text.replace(
-    /(?:=\s*\d+(?:\s*[*x×]\s*\d+)*|\d+\s*[*x×]\s*\d+(?:\s*[*x×]\s*\d+)*|\d+\s*(?:บน|ล่าง|โต๊ด|บาท)).*$/gm,
+    priceSuffix,
     "",
   );
   const out = (stripped.match(/\d+/g) || []).filter((n) => n.length === size);
@@ -167,7 +169,7 @@ export function blockedNumbers(nums, blocked = []) {
 // Keep original entries; two-digit doubles do not need a reversed copy.
 export function appendReversedNumbers(text, size) {
   const stripped = text.replace(
-    /(?:=\s*\d+(?:\s*[*x×]\s*\d+)*|\d+\s*[*x×]\s*\d+(?:\s*[*x×]\s*\d+)*|\d+\s*(?:บน|ล่าง|โต๊ด|บาท)).*$/gm,
+    priceSuffix,
     "",
   );
   const batch = (stripped.match(/\d+/g) || []).filter(
@@ -180,7 +182,7 @@ export function appendReversedNumbers(text, size) {
 // Use the same price boundary as the parser so price digits never become badges.
 export function numberInputEntries(text, size) {
   const stripped = text.replace(
-    /(?:=\s*\d+(?:\s*[*x×]\s*\d+)*|\d+\s*[*x×]\s*\d+(?:\s*[*x×]\s*\d+)*|\d+\s*(?:บน|ล่าง|โต๊ด|บาท)).*$/gm,
+    priceSuffix,
     (price) => " ".repeat(price.length),
   );
   return [...(size === 1 ? text : stripped).matchAll(size === 1 ? /\d/g : /\d+/g)]
@@ -200,10 +202,19 @@ export function excludeNumberEntries(nums, excluded) {
 
 export function splitNumberInput(text, size) {
   const stripped = text.replace(
-    /(?:=\s*\d+(?:\s*[*x×]\s*\d+)*|\d+\s*[*x×]\s*\d+(?:\s*[*x×]\s*\d+)*|\d+\s*(?:บน|ล่าง|โต๊ด|บาท)).*$/gm,
+    priceSuffix,
     "",
   );
-  const formatted = formatNumberInput(stripped, size);
+  // An isolated oversized token after complete numbers is not a partial number.
+  // Keep compact number batches (including their trailing unfinished digits).
+  const numberText = stripped.split("\n").map((line) => {
+    const runs = line.match(/\d+/g) || [];
+    if (!runs.some((run) => run.length === size)) return line;
+    return line.replace(/\d+/g, (run) =>
+      run.length > size && run.length % size !== 0 ? "" : run,
+    );
+  }).join("\n");
+  const formatted = formatNumberInput(numberText, size);
   const entries = numberInputEntries(formatted, size);
   const pending = formatted.replace(/\d+/g, (run) => run.length === size ? "" : run)
     .match(/\d+/g)?.join(" ") || "";

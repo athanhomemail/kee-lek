@@ -223,3 +223,13 @@ test("six reverse expands pasted batches while ignoring attached prices", async 
     "112", "121", "211", "000",
   ]);
 });
+
+
+test("pasted two digit numbers exclude quoted prices and oversized amount tokens", async () => {
+  const { splitNumberInput, numberInputEntries } = await import("./keying.js");
+  for (const text of ["10 01 50”50", '10 01 50"50', "10 01 50“50", "10 01 100  50*50"]) {
+    assert.deepEqual(splitNumberInput(text, 2), { completed: ["10", "01"], pending: "" });
+    assert.deepEqual(numbers(text, "2 ตัว"), ["10", "01"]);
+    assert.deepEqual(numberInputEntries(text, 2).map((entry) => entry.number), ["10", "01"]);
+  }
+});
